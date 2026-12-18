@@ -26,6 +26,7 @@ import styles from "./app-config-modal.module.css";
 
 export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, sponsors }: { channel: ModelChannel; groupId?: string; onChange: (channel: ModelChannel) => void; newChannel?: boolean; sponsors?: ReactNode }) {
     usePluginStore((state) => state.revision);
+    const embedded = useConfigStore((state) => state.embedded);
     const savedScripts = useCallScriptStore((state) => state.scripts);
     const removedBuiltinIds = useCallScriptStore((state) => state.removedBuiltinIds);
     const pluginScripts = useCallScriptStore((state) => state.pluginScripts);
@@ -121,10 +122,10 @@ export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, spo
         <div className="flex h-6 items-center">
             <label htmlFor={keyInputId} className="text-xs font-medium">API Key</label>
         </div>
-        <SettingsPasswordInput id={keyInputId} label="密钥" value={keyDraft ?? group?.apiKey ?? ""} onChange={(event) => setKeyDraft(event.target.value)} onBlur={() => {
+        <SettingsPasswordInput id={keyInputId} label="密钥" disabled={embedded} value={keyDraft ?? group?.apiKey ?? ""} onChange={(event) => setKeyDraft(event.target.value)} onBlur={() => {
             if (keyDraft !== undefined && keyDraft !== (group?.apiKey ?? "")) patchGroup({ apiKey: keyDraft, hasApiKey: Boolean(keyDraft) });
             setKeyDraft(undefined);
-        }} placeholder={group?.hasApiKey ? "已保存，输入新密钥可替换" : "填写此分组的密钥"} />
+        }} placeholder={embedded ? "由 sub2api 自动提供" : group?.hasApiKey ? "已保存，输入新密钥可替换" : "填写此分组的密钥"} />
     </div>;
     const formatControl = <div className="flex shrink-0 items-center gap-2">
         <span className="whitespace-nowrap text-(--channel-secondary)">列表格式</span>

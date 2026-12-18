@@ -7,6 +7,7 @@
 - [功能介绍](/docs/overview/features)
 - [Render 部署](/docs/overview/render)
 - [Docker 部署](/docs/overview/docker)
+- [嵌入式接入](/docs/overview/embed)
 - [第三方提示词来源](/docs/overview/third-party-prompt-repositories)
 
 ## 操作手册

@@ -99,6 +99,8 @@ type ConfigStore = {
     configModel: string | null;
     autoFetchGroupId: string | null;
     shouldPromptContinue: boolean;
+    embedded: boolean;
+    embedUserID: number | null;
     updateConfig: <K extends Exclude<keyof AiConfig, "channels">>(key: K, value: AiConfig[K]) => void;
     isAiConfigReady: (config: AiConfig, model: string) => boolean;
     openConfigDialog: (shouldPromptContinue?: boolean, tab?: string, model?: string) => void;
@@ -176,6 +178,8 @@ export const useConfigStore = create<ConfigStore>()(persist(
         configModel: null,
         autoFetchGroupId: null,
         shouldPromptContinue: false,
+        embedded: false,
+        embedUserID: null,
         updateConfig: (key, value) => set((state) => ({ config: { ...state.config, [key]: value } })),
         isAiConfigReady: (config, model) => !getModelConfigIssue(config, model),
         openConfigDialog: (shouldPromptContinue = false, tab = "builtin:channels", configModel: string | null = null) => set({ isConfigOpen: true, shouldPromptContinue, configSelection: { tab }, configModel }),

@@ -1,0 +1,39 @@
+---
+title: 嵌入式接入
+description: 从其他站点嵌入无限画布并自动使用登录用户的 sub2api 渠道
+---
+
+# 嵌入式接入
+
+纯 Web 版可以通过 iframe 嵌入其他站点，并在打开时读取宿主传入的登录信息，自动选择 sub2api API Key、生图分组和模型，不再要求用户填写服务地址或密钥。
+
+## 宿主传入的参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `ui_mode=embedded` | 标记当前页面处于嵌入模式。 |
+| `token` | 宿主当前用户的 sub2api access token（JWT）。页面读取后会立即从地址栏移除。 |
+| `user_id` | 当前用户 ID，仅用于展示。 |
+| `theme` | `light` 或 `dark`，打开时切换到对应主题。 |
+| `lang` | 宿主语言，当前界面固定中文，仅保留参数。 |
+
+## 自动接入流程
+
+1. 页面用 `token` 请求宿主同源的 `/sub2api/api/v1/keys`，优先复用当前用户已有的 Key；
+2. 选择分组允许生图（`allow_image_generation`）的 Key；没有对应 Key 时，从 `/sub2api/api/v1/groups/available` 选择可生图分组并创建名为「无限画布」的专用 Key；
+3. 把 Key 写入名为「Sub2API」的渠道，地址固定为 `${origin}/sub2api`，并自动拉取图片和文本模型；
+4. 设置页把服务地址和 API Key 置为只读，避免误改。
+
+## 部署要求
+
+- 画布站点需要把 `/sub2api/` 反向代理到 sub2api 服务，保证画布与接口同源，避免浏览器跨域。
+- 画布站点需要允许宿主 origin 通过 iframe 加载，例如：
+  `Content-Security-Policy: frame-ancestors 'self' https://ai.nmcloud.cc`
+  并移除 `X-Frame-Options`。
+- 宿主页面需要在 CSP `frame-src` 中允许画布 origin；sub2api 的自定义菜单会自动把菜单 URL 加入 `frame-src`。
+- token 通过地址栏传入，建议使用 HTTPS，并避免在访问日志中记录查询参数；画布会在读取后移除 token，并设置 `Referrer-Policy: no-referrer`。
+
+## 限制
+
+- 自动接入依赖 sub2api 的用户 Key 与分组权限；用户没有可生图分组，或分组没有可用上游账号时，生成请求会返回 sub2api 的错误。
+- token 过期后需要从宿主菜单重新进入。
