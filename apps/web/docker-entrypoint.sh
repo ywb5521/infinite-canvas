@@ -14,9 +14,19 @@ sanitize_id() {
 GA4_ID=$(sanitize_id "${ANALYTICS_GA4_ID:-}")
 BAIDU_ID=$(sanitize_id "${ANALYTICS_BAIDU_ID:-}")
 
+# 渠道名称与服务地址是自由文本，去掉换行并转义反斜杠和双引号，保证 config.js 仍是合法脚本。
+json_escape() {
+    printf '%s' "$1" | tr -d '\r\n' | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+CHANNEL_NAME=$(json_escape "${DEFAULT_CHANNEL_NAME:-}")
+CHANNEL_BASE_URL=$(json_escape "${DEFAULT_CHANNEL_BASE_URL:-}")
+
 cat > /usr/share/nginx/html/config.js <<EOF
 window.__RUNTIME_CONFIG__ = {
   ANALYTICS_GA4_ID: "${GA4_ID}",
-  ANALYTICS_BAIDU_ID: "${BAIDU_ID}"
+  ANALYTICS_BAIDU_ID: "${BAIDU_ID}",
+  DEFAULT_CHANNEL_NAME: "${CHANNEL_NAME}",
+  DEFAULT_CHANNEL_BASE_URL: "${CHANNEL_BASE_URL}"
 };
 EOF

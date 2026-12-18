@@ -14,6 +14,7 @@ import { listCallScripts } from "./use-call-script-store";
 import type { ModelChannel, ModelGroup, ChannelModel } from "@infinite-canvas/shared/channels";
 import type { CallScript, ModelCapability } from "@infinite-canvas/shared/models";
 import type { AgentModelSettings, ModelCall, ReasoningEffort } from "@infinite-canvas/shared/model-execution";
+import type { RuntimeConfig } from "@infinite-canvas/shared/runtime";
 
 export type AiConfig = {
     agentSettings?: AgentModelSettings;
@@ -53,6 +54,7 @@ export type AiConfig = {
 export const CONFIG_STORE_KEY = "infinite-canvas-v1:ai_config_store";
 const GROUP_MODEL_SEPARATOR = "::";
 const OPENAI_BASE_URL = "https://api.openai.com";
+const runtimeConfig: RuntimeConfig = typeof window === "undefined" ? {} : (window as typeof window & { __RUNTIME_CONFIG__?: RuntimeConfig }).__RUNTIME_CONFIG__ ?? {};
 export const LOCAL_PROXY_PACKAGE = "@basketikun/canvas-proxy";
 export const DEFAULT_LOCAL_PROXY_URL = "http://127.0.0.1:23210";
 
@@ -60,7 +62,7 @@ export const defaultConfig: AiConfig = {
     channelMode: "local",
     baseUrl: OPENAI_BASE_URL,
     apiKey: "",
-    channels: [{ id: "default", name: "默认渠道", baseUrl: "", groups: [] }],
+    channels: [{ id: "default", name: runtimeConfig.DEFAULT_CHANNEL_NAME?.trim() || "默认渠道", baseUrl: runtimeConfig.DEFAULT_CHANNEL_BASE_URL?.trim() || "", groups: [] }],
     model: "",
     imageModel: "",
     videoModel: "",
