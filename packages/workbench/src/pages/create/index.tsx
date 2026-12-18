@@ -49,9 +49,10 @@ export default function CreatePage() {
     const effectiveConfig = useEffectiveConfig();
     const updateConfig = useConfigStore((state) => state.updateConfig);
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
+    const embedded = useConfigStore((state) => state.embedded);
     const [logs, setLogs] = useState<CreateLog[]>([]);
     const [activeSessionId, setActiveSessionId] = useState<string>(() => createSessionId());
-    const [type, setType] = useState<CreateMode>("agent");
+    const [type, setType] = useState<CreateMode>("image");
     const [prompt, setPrompt] = useState("");
     const [loaded, setLoaded] = useState(false);
     const [searchParams, setSearchParams] = useSearchParams();
@@ -191,6 +192,11 @@ export default function CreatePage() {
         // 侧栏切换对话时只按地址中的会话加载，不重新挑选最近记录。
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sessionParam, loaded, agent.ready, activeSessionId, applySessionMode]);
+
+    useEffect(() => {
+        // 从 sub2api 菜单进入时最终落到图片创作，覆盖草稿/历史会话带入的 Agent 模式。
+        if (embedded && loaded) setType("image");
+    }, [embedded, loaded, agent.ready]);
 
     const runGeneration = async (kind: CreateKind, text: string, onStarted?: () => void) => {
         touched.current = true;

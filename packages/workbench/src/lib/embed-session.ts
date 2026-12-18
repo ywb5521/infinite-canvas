@@ -95,13 +95,10 @@ async function resolveKeyAndModels(baseUrl: string, token: string): Promise<{ ap
         const ids = await loadModelIDs(`${baseUrl}/v1/models`, apiKey).catch(() => []);
         return { apiKey, models: buildAutoModels(ids) };
     }
-    // 没有可生图分组时退回现有 Key 的模型；至少保证文本等能力可用。
+    // 没有可生图分组时，只复用已知 Key；不能自动建到普通分组里制造一个没有生图能力的渠道。
     const picked = await pickKeyByModels(baseUrl, active);
-    if (picked) return picked;
-    const groupID = Array.isArray(groups) ? groups.find((item) => Number(item.id) > 0)?.id : undefined;
-    const apiKey = await createEmbeddedKey(baseUrl, token, groupID);
-    const ids = await loadModelIDs(`${baseUrl}/v1/models`, apiKey).catch(() => []);
-    return { apiKey, models: buildAutoModels(ids) };
+    if (picked?.models.some((model) => model.capability === "image")) return picked;
+    throw new Error("当前账号没有可用的生图分组，请联系管理员开通。");
 }
 
 const IMAGE_PRIORITY = [/gpt-image/i, /nano[-_ ]?banana/i, /seedream/i, /flux/i, /imagen/i, /dall-?e/i];

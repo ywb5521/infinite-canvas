@@ -22,7 +22,8 @@ description: 从其他站点嵌入无限画布并自动使用登录用户的 sub
 1. 页面用 `token` 请求宿主同源的 `/sub2api/api/v1/keys`，优先复用当前用户已有的 Key；
 2. 选择分组允许生图（`allow_image_generation`）的 Key；没有对应 Key 时，从 `/sub2api/api/v1/groups/available` 选择可生图分组并创建名为「无限画布」的专用 Key；
 3. 把 Key 写入名为「Sub2API」的渠道，地址固定为 `${origin}/sub2api`，并自动拉取图片和文本模型；
-4. 设置页把服务地址和 API Key 置为只读，避免误改。
+4. 嵌入模式默认进入「图片创作」；没有可生图分组时提示管理员开通，不再创建无生图能力的渠道；
+5. 设置页把服务地址和 API Key 置为只读，避免误改。
 
 ## 部署要求
 

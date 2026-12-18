@@ -39,10 +39,11 @@ export default function HomePage() {
     const config = useEffectiveConfig();
     const updateConfig = useConfigStore((state) => state.updateConfig);
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
+    const embedded = useConfigStore((state) => state.embedded);
     const projects = useCanvasStore((state) => state.projects);
     const hydrated = useCanvasStore((state) => state.hydrated);
     const [mode, setMode] = useState<HomeMode>("create");
-    const [type, setType] = useState<CreateMode>("agent");
+    const [type, setType] = useState<CreateMode>("image");
     const [prompt, setPrompt] = useState("");
     const [preparing, setPreparing] = useState(false);
     const [promptDialogOpen, setPromptDialogOpen] = useState(false);
@@ -62,6 +63,10 @@ export default function HomePage() {
         return () => controller.abort();
     }, []);
 
+    useEffect(() => {
+        // 从 sub2api 菜单进入时默认落到图片创作，避免账号没有文本模型时停在 Agent 模式。
+        if (embedded) setType("image");
+    }, [embedded]);
     useEffect(() => {
         if (promptsQuery.isError) console.error("[home] read prompts", promptsQuery.error);
     }, [promptsQuery.error, promptsQuery.isError]);
