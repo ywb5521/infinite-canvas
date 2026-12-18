@@ -65,7 +65,7 @@ export function CreateEntryResults({ log, actions }: { log: CreateLog; actions: 
 
 function ImageResults({ log, actions }: { log: ImageLog; actions: CreateEntryActions }) {
     const count = log.slots.length;
-    const canRetrieve = log.slots.some((slot) => slot.remoteTaskId && slot.error);
+    const canRetrieve = log.slots.some((slot) => slot.remoteTaskId);
     return (
         <>
             <div className="@container">
