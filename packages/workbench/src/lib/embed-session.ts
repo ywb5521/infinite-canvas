@@ -78,8 +78,9 @@ async function pickKeyByModels(baseUrl: string, candidates: Sub2APIKey[]): Promi
 }
 
 async function resolveKeyAndModels(baseUrl: string, token: string): Promise<{ apiKey: string; models: ChannelModel[] }> {
-    const list = await panelRequest<{ items?: Sub2APIKey[] }>(`${baseUrl}/api/v1/keys?page=1&page_size=100`, token);
-    const active = (list.items ?? []).filter((item) => item.status === "active" && item.key);
+    const list = await panelRequest<{ items?: Sub2APIKey[] } | Sub2APIKey[]>(`${baseUrl}/api/v1/keys?page=1&page_size=100`, token);
+    const items = Array.isArray(list) ? list : list.items ?? [];
+    const active = items.filter((item) => item.status === "active" && item.key);
     // 优先复用已有 Key，且其分组明确允许生图。
     const imageEnabledKeys = active.filter((item) => item.group?.allow_image_generation === true);
     if (imageEnabledKeys.length) {
@@ -90,7 +91,8 @@ async function resolveKeyAndModels(baseUrl: string, token: string): Promise<{ ap
     const imageGroup = Array.isArray(groups) ? groups.find((item) => item.allow_image_generation === true) : undefined;
     if (imageGroup) {
         // 用户有可用生图分组但没有对应 Key 时，自动创建一把专用 Key。
-        const existing = active.find((item) => item.group_id === imageGroup.id && item.key);
+        const existing = active.find((item) => item.group_id === imageGroup.id && item.key)
+            ?? active.find((item) => item.name === EMBED_KEY_NAME && item.key);
         const apiKey = existing?.key ?? await createEmbeddedKey(baseUrl, token, imageGroup.id);
         const ids = await loadModelIDs(`${baseUrl}/v1/models`, apiKey).catch(() => []);
         return { apiKey, models: buildAutoModels(ids) };
@@ -101,7 +103,7 @@ async function resolveKeyAndModels(baseUrl: string, token: string): Promise<{ ap
     throw new Error("当前账号没有可用的生图分组，请联系管理员开通。");
 }
 
-const IMAGE_PRIORITY = [/gpt-image/i, /nano[-_ ]?banana/i, /seedream/i, /flux/i, /imagen/i, /dall-?e/i];
+const IMAGE_PRIORITY = [/^gpt-image-2$/i, /gpt-image-2\./i, /gpt-image-1\.5/i, /gpt-image-1/i, /nano[-_ ]?banana/i, /seedream/i, /flux/i, /imagen/i, /dall-?e/i];
 const TEXT_PRIORITY = [/gpt-5\.4-mini/i, /gpt-5\.4/i, /gpt-5\.6/i, /gpt-6/i, /gpt-5/i, /gpt-4o-mini/i, /claude.*(?:sonnet|haiku)/i, /gemini.*flash/i, /deepseek-chat/i, /glm-4/i];
 
 function priorityIndex(name: string, priorities: RegExp[]) {
@@ -123,7 +125,7 @@ function buildAutoModels(ids: string[]): ChannelModel[] {
         .sort((a, b) => priorityIndex(a, IMAGE_PRIORITY) - priorityIndex(b, IMAGE_PRIORITY))
         .slice(0, 12)
         // sub2api 对外是 OpenAI 兼容接口，图片模型统一走 OpenAI 图片脚本。
-        .map((name) => ({ name, capability: "image" as const, scriptId: "openai-image" }));
+        .map((name) => ({ name, capability: "image" as const, scriptId: "sub2api-image" }));
     const text = pickTextModel(ids);
     return [...images, ...(text ? [{ name: text, capability: "text" as const, scriptId: "openai-text" }] : [])];
 }
@@ -133,15 +135,30 @@ export async function applyEmbedSession(session: EmbedSession | null) {
     if (session.theme) useThemeStore.getState().setTheme(session.theme);
     const baseUrl = `${window.location.origin}${EMBED_PROXY_PATH}`;
     try {
-        const { apiKey, models } = await resolveKeyAndModels(baseUrl, session.token);
         const channels = useConfigStore.getState().config.channels;
         const existing = channels.find((channel) => channel.id === EMBED_CHANNEL_ID)
             ?? channels.find((channel) => channel.name === EMBED_CHANNEL_NAME && channel.baseUrl.replace(/\/+$/, "") === baseUrl);
         const previousGroup = existing?.groups.find((group) => group.id === EMBED_GROUP_ID) ?? existing?.groups[0];
+        let resolved: { apiKey: string; models: ChannelModel[] } | null = null;
+        // 已有渠道 Key 能取到生图模型时直接复用，避免每次进入都新建 Key 或覆盖成空模型。
+        if (previousGroup?.apiKey) {
+            const ids = await loadModelIDs(`${baseUrl}/v1/models`, previousGroup.apiKey).catch(() => []);
+            const models = buildAutoModels(ids);
+            if (models.some((model) => model.capability === "image")) resolved = { apiKey: previousGroup.apiKey, models };
+        }
+        resolved ??= await resolveKeyAndModels(baseUrl, session.token);
+        let { apiKey, models } = resolved;
+        if (!models.some((model) => model.capability === "image") && previousGroup?.apiKey && previousGroup.models?.length) {
+            apiKey = previousGroup.apiKey;
+            models = previousGroup.models;
+        }
+        if (!models.some((model) => model.capability === "image")) {
+            throw new Error(`${EMBED_CHANNEL_NAME} 未返回生图模型，请确认账号已加入生图分组（如 GPT-生图0.05一张）`);
+        }
         const previousModels = new Map((previousGroup?.models ?? []).map((model) => [model.name, model]));
         const seeded = models.map((model) => {
             const previous = previousModels.get(model.name);
-            return previous ? { ...model, scriptId: previous.scriptId ?? model.scriptId, agentSettings: previous.agentSettings } : model;
+            return previous ? { ...model, scriptId: model.scriptId, agentSettings: previous.agentSettings } : model;
         });
         const group = createModelGroup({
             id: previousGroup?.id ?? EMBED_GROUP_ID,

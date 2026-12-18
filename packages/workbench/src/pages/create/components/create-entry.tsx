@@ -65,6 +65,7 @@ export function CreateEntryResults({ log, actions }: { log: CreateLog; actions: 
 
 function ImageResults({ log, actions }: { log: ImageLog; actions: CreateEntryActions }) {
     const count = log.slots.length;
+    const canRetrieve = log.slots.some((slot) => slot.remoteTaskId && slot.error);
     return (
         <>
             <div className="@container">
@@ -84,7 +85,7 @@ function ImageResults({ log, actions }: { log: ImageLog; actions: CreateEntryAct
                     })}
                 </div>
             </div>
-            {log.slots.some((slot) => slot.error) || log.status === "failed" || log.status === "interrupted" ? <div className="mt-2"><Button variant="ghost" size="xs" onClick={() => actions.onRegenerate(log)}>重新生成</Button></div> : null}
+            {log.slots.some((slot) => slot.error) || log.status === "failed" || log.status === "interrupted" ? <div className="mt-2"><Button variant="ghost" size="xs" onClick={() => actions.onRegenerate(log)}>{canRetrieve ? "重新获取" : "重新生成"}</Button></div> : null}
         </>
     );
 }

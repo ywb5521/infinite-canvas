@@ -15,7 +15,7 @@ export type ImageLog = {
     id: string;
     generationId: string;
     sessionId?: string;
-    slots: { id: string; error?: string }[];
+    slots: { id: string; error?: string; remoteTaskId?: string }[];
     createdAt: number;
     title: string;
     prompt: string;

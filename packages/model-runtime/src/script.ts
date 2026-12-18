@@ -37,6 +37,10 @@ export type ScriptArgs = {
     /** 记录脚本实际发给模型服务的请求与返回。 */
     onUpstream?: (entry: ModelCallUpstream) => void;
     taskId?: string;
+    /** 生图任务已经提交过时，直接轮询该任务，不再重复提交。 */
+    resumeTaskId?: string;
+    /** 异步生图任务提交成功后保存任务号，断线后可按任务号重新获取。 */
+    onRemoteTask?: (taskId: string) => void | Promise<void>;
 };
 
 export type ScriptHost = {
@@ -245,6 +249,7 @@ export async function runScript<T = unknown>(args: ScriptArgs, host: ScriptHost)
         tools: args.tools,
         options: args.options ?? {},
         taskId: args.taskId,
+        resumeTaskId: args.resumeTaskId,
         signal,
         utils: {
             http: createPluginHttp(config, host, { signal, onUpstream: args.onUpstream }),
@@ -253,6 +258,7 @@ export async function runScript<T = unknown>(args: ScriptArgs, host: ScriptHost)
             onDelta: args.onDelta,
             runTextAgent: host.runTextAgent,
             poll: createPoll(signal),
+            setRemoteTask: (taskId: string) => args.onRemoteTask?.(taskId),
             sleep: (ms: number) => sleep(ms, signal),
             toBlob: host.toBlob,
             toDataUrl: host.toDataUrl,

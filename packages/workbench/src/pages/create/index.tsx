@@ -381,7 +381,10 @@ export default function CreatePage() {
         touched.current = true;
         setType(log.kind);
         setPrompt(log.prompt);
-        if (log.kind === "image") await generation.generateImage({ prompt: log.prompt, sessionId: activeSessionId, references: log.references });
+        if (log.kind === "image") {
+            if (log.slots.some((slot) => slot.remoteTaskId)) await generation.retrieveImage(log);
+            else await generation.generateImage({ prompt: log.prompt, sessionId: activeSessionId, references: log.references });
+        }
         else if (log.kind === "video") await generation.generateVideo({ prompt: log.prompt, sessionId: activeSessionId, references: log.references });
         else await generation.generateAudio({ prompt: log.prompt, sessionId: activeSessionId, references: [] });
     };

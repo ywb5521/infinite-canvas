@@ -83,6 +83,118 @@ if (data.error || (data.code !== undefined && data.code !== 0)) {
 return data.data || data.images || data.results;`),
     },
     {
+        id: "sub2api-image",
+        name: "sub2api 异步生图（可重新获取）",
+        description: "优先提交 /v1/images/generations/async，断线后按任务号取回结果，不重复生成；未开启异步时回退到同步接口。",
+        logo: "/icons/openai.svg",
+        invertInDark: true,
+        capability: "image",
+        source: createCallScriptSource("image", String.raw`const { model, prompt, images, apiKey, options, utils, resumeTaskId } = params;
+const { size, count } = options;
+const quality = ["low", "medium", "high", "xhigh", "max"].includes(options.quality) ? options.quality : undefined;
+const background = options.background === "transparent" ? "transparent" : undefined;
+if (size) {
+    const [width, height] = size.split("x").map(Number);
+    if (
+        !Number.isInteger(width) ||
+        !Number.isInteger(height) ||
+        width <= 0 ||
+        height <= 0 ||
+        width % 16 ||
+        height % 16 ||
+        Math.max(width, height) > 3840 ||
+        Math.max(width, height) / Math.min(width, height) > 3 ||
+        width * height < 655360 ||
+        width * height > 8294400
+    ) {
+        throw new Error("unsupported image size");
+    }
+}
+const fields = {
+    model,
+    prompt,
+    n: count,
+    output_format: "png",
+};
+if (size) fields.size = size;
+if (quality) fields.quality = quality;
+if (background) fields.background = background;
+if (!model.includes("gpt-image")) fields.response_format = "b64_json";
+const headers = { Authorization: "Bearer " + apiKey };
+
+function normalize(data) {
+    if (data?.error || (data?.code !== undefined && data.code !== 0)) {
+        const detail = typeof data.error === "string" ? data.error : data.error?.message || data.message;
+        throw new Error(detail ? "image request failed: " + detail : "image request failed");
+    }
+    return data.data || data.images || data.results;
+}
+
+function taskResult(task) {
+    const result = task.result;
+    if (result && typeof result === "object" && !Array.isArray(result)) {
+        return result.data || result.images || result.results || result;
+    }
+    return result;
+}
+
+async function payloadFor(path) {
+    if (images.length) {
+        const form = new FormData();
+        for (const [key, value] of Object.entries(fields)) form.set(key, String(value));
+        const field = images.length > 1 ? "image[]" : "image";
+        for (const image of images) form.append(field, await utils.toBlob(image), "ref.png");
+        return { method: "post", url: utils.http.url(path), headers, data: form, timeout: 600000 };
+    }
+    return { method: "post", url: utils.http.url(path), headers, data: fields, timeout: 600000 };
+}
+
+async function waitTask(taskId) {
+    return await utils.poll(
+        () => utils.request({ method: "get", url: utils.http.url("/images/tasks/" + encodeURIComponent(taskId)), headers, timeout: 30000 }),
+        (task) => {
+            if (task.status === "completed") return task;
+            if (task.status === "failed") {
+                const result = task.result;
+                const detail = typeof result?.error === "string" ? result.error : result?.error?.message || result?.message;
+                throw new Error("image task failed" + (detail ? ": " + detail : ""));
+            }
+            return null;
+        },
+        { intervalMs: 2000, timeoutMs: 600000 },
+    );
+}
+
+// 已经提交过任务时只查询结果，绝不再次提交生图请求。
+if (resumeTaskId) {
+    const task = await waitTask(resumeTaskId);
+    const result = taskResult(task);
+    if (result) return result;
+    throw new Error("image task returned no result");
+}
+
+// 先提交异步任务；服务端开启图片存储后，即使页面断线任务也会继续执行并可取回。
+const asyncRequest = await payloadFor(images.length ? "/images/edits/async" : "/images/generations/async");
+let submitted;
+try {
+    submitted = await utils.request({ ...asyncRequest, timeout: 60000 });
+} catch (error) {
+    // 异步任务未启用（例如没有配置图片存储）时回退到同步接口。
+    if (error?.response?.status === 404) {
+        const syncRequest = await payloadFor(images.length ? "/images/edits" : "/images/generations");
+        return normalize(await utils.request(syncRequest));
+    }
+    throw error;
+}
+const taskId = submitted.task_id || submitted.id;
+if (!taskId) return normalize(submitted);
+await utils.setRemoteTask(taskId);
+const task = await waitTask(taskId);
+const result = taskResult(task);
+if (result) return result;
+throw new Error("image task returned no result");`),
+    },
+    {
         id: "openai-text",
         name: "Responses 协议文本",
         description: "POST /v1/responses",

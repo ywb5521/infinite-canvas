@@ -96,6 +96,13 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         else records.remove([log.id]);
     };
 
+    const saveRemoteTask = (log: ImageLog, slotId: string) => (taskId: string) => {
+        const update = (row: ImageLog): ImageLog => ({ ...row, slots: row.slots.map((slot) => slot.id === slotId ? { ...slot, remoteTaskId: taskId, error: undefined } : slot) });
+        log.slots = update(log).slots;
+        records.update(log.id, (current) => current.kind === "image" ? update(current) : current);
+        return updateGenerationRecord<ImageLog>("image", log.id, log.generationId, update).then(() => undefined);
+    };
+
     async function runImageLog(log: ImageLog, submit: ((slotId: string, signal: AbortSignal | undefined) => Promise<string>) | undefined, onStarted?: () => void) {
         const signal = pageSignal.current.signal;
         startSession(log.sessionId || "");
@@ -175,7 +182,7 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         options.onLog?.(log);
         if (models.tasks) log.tasks = log.slots.map((slot) => ({ taskId: slot.id }));
         await runImageLog(log, async (slotId, signal) => {
-            const requestOptions = log.tasks ? { taskId: slotId, signal, target: { page: "image" as const, recordId: log.id } } : undefined;
+            const requestOptions = log.tasks ? { taskId: slotId, signal, target: { page: "image" as const, recordId: log.id } } : { signal, onRemoteTask: saveRemoteTask(log, slotId), target: { page: "image" as const, recordId: log.id } };
             const requestConfig = { ...activeConfig, model, count: "1" };
             const images = log.references.length
                 ? await requestEdit(requestConfig, options.prompt, log.references, requestOptions)
@@ -351,6 +358,20 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         }
     }
 
+    async function retrieveImage(log: ImageLog) {
+        const pending = log.slots.filter((slot) => slot.remoteTaskId && !log.images.some((image) => image.id === slot.id));
+        if (!pending.length) return;
+        const copy: ImageLog = { ...log, status: "pending", successCount: log.images.length, failCount: 0, slots: log.slots.map((slot) => pending.some((item) => item.id === slot.id) ? { ...slot, error: undefined } : slot) };
+        records.upsert(copy);
+        const config = { ...useConfigStore.getState().config, ...log.config, model: log.model };
+        await runImageLog(copy, async (slotId, signal) => {
+            const slot = copy.slots.find((item) => item.id === slotId);
+            const requestOptions = { signal, resumeTaskId: slot?.remoteTaskId, target: { page: "image" as const, recordId: log.id } };
+            const images = log.references.length ? await requestEdit(config, log.prompt, log.references, requestOptions) : await requestGeneration(config, log.prompt, requestOptions);
+            return images[0].dataUrl;
+        }, () => {});
+    }
+
     function resume(log: CreateLog) {
         if (log.status !== "pending" || submittingRecords.has(log.id) || unconfirmed.current.has(log.id)) return;
         if (log.kind === "image") {
@@ -366,6 +387,7 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
     return {
         runningSessions,
         generateImage,
+        retrieveImage,
         generateVideo,
         generateAudio,
         resume,

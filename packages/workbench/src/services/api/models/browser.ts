@@ -40,7 +40,7 @@ async function readReferences(references: ModelReference[], signal?: AbortSignal
 }
 
 function browserRun(call: ModelCall, options?: ModelRequestOptions) {
-    return { call, config: call, scripts: useCallScriptStore.getState(), signal: options?.signal, onUpstream: options?.onUpstream };
+    return { call, config: call, scripts: useCallScriptStore.getState(), signal: options?.signal, onUpstream: options?.onUpstream, resumeTaskId: options?.resumeTaskId, onRemoteTask: options?.onRemoteTask };
 }
 
 export function createBrowserModels(): ModelAdapter {

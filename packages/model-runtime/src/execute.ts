@@ -9,7 +9,7 @@ import { audioPluginBlob, videoPluginResult, type VideoScriptResult } from "./me
 export type ModelAction = "image" | "audio" | "text" | "video" | "video-query";
 export type SavedCallScripts = { scripts: CallScript[]; removedBuiltinIds: string[]; pluginScripts: CallScript[] };
 export type ModelInputs = Pick<ScriptArgs, "images" | "videos" | "audios" | "messages">;
-export type ModelRun = Pick<ScriptArgs, "prompt" | "options" | "signal" | "onDelta" | "onUpstream"> & {
+export type ModelRun = Pick<ScriptArgs, "prompt" | "options" | "signal" | "onDelta" | "onUpstream" | "resumeTaskId" | "onRemoteTask"> & {
     action: ModelAction;
     call: { scriptId: string; script: string };
     config: ModelExecutionConfig;
@@ -91,6 +91,8 @@ export async function executeModel<A extends ModelAction>(run: ModelRun & { acti
             onDelta,
             onUpstream: run.onUpstream,
             taskId: action === "video-query" ? run.taskId : undefined,
+            resumeTaskId: run.resumeTaskId,
+            onRemoteTask: run.onRemoteTask,
         }, host);
     } catch (error) {
         if (action === "video-query" && axios.isAxiosError(error) && error.response?.status === 200 && error.response.data?.error) {
